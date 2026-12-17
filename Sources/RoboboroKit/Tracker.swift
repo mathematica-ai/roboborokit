@@ -387,7 +387,7 @@ public final class RoboboroTracker: @unchecked Sendable {
                 sent += n
             } catch {
                 if RoboboroRetry.isPermanent(error) {
-                    // 400 / 413: the server will never take this chunk.
+                    // A 4xx other than 408 / 429: the server will never take this chunk.
                     remaining.removeFirst(n)
                     acknowledge(chunk)
                     dropped += n

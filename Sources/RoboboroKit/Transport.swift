@@ -84,11 +84,15 @@ public final class RoboboroURLSessionTransport: RoboboroTransporting, @unchecked
 
 /// How a failed send is treated.
 public enum RoboboroRetry {
-    /// 400 and 413 mean the server will never take this chunk: drop it.
-    /// 429, 5xx, and network errors are retried with backoff.
+    /// A 4xx means the server will never take this chunk as sent: drop it and
+    /// send the rest. 401 / 403 (a key that does not belong to the named
+    /// organisation) and 409 (an event id that is another organisation's) are
+    /// refused the same way on every resend, so resending them only blocked
+    /// every event queued behind them. 408 and 429 are the exceptions: like
+    /// 5xx and network errors, they are retried with backoff.
     public static func isPermanent(_ error: Error) -> Bool {
         if case RoboboroTransportError.http(let status) = error {
-            return status == 400 || status == 413
+            return (400..<500).contains(status) && status != 408 && status != 429
         }
         if case RoboboroTransportError.badURL = error { return true }
         return false
