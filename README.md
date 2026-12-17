@@ -36,7 +36,7 @@ git@github.com-math:mathematica-ai/roboborokit.git
 
 ```swift
 dependencies: [
-  .package(url: "https://github.com/mathematica-ai/roboborokit.git", from: "0.3.2"),
+  .package(url: "https://github.com/mathematica-ai/roboborokit.git", from: "0.3.3"),
 ],
 targets: [
   .target(name: "YourApp", dependencies: ["RoboboroKit"]),
@@ -97,14 +97,15 @@ sets the `screen` carried by later events.
 
 - Unsent events are written to storage (debounced, at most 100) and loaded on
   the next `start`. A flush removes only what the server accepted.
-- 2xx: sent. **400 / 413**: the batch is dropped (the server will never take
-  it). **429, 5xx, network errors**: requeued, and the next attempt waits
-  5 s, 10 s, 20 s… up to 5 minutes; a success resets the wait.
+- 2xx: sent. **Any other 4xx** (400, 401, 403, 409, 413…): the batch is
+  dropped, since the server will never take it as sent, and the next one is
+  sent. **408, 429, 5xx, network errors**: requeued, and the next attempt
+  waits 5 s, 10 s, 20 s… up to 5 minutes; a success resets the wait.
 - The Next BFF at `/api/v1/roboboro/ingest` returns a non-2xx status (502)
   when sublime-go rejects or fails, so those events are retried, not lost.
 - Backgrounding the app starts a flush inside a background task.
 - `flush()` is single-flight: concurrent callers share one send. It returns a
-  `RoboboroFlushResult`: how many events were `sent`, `dropped` (400 / 413),
+  `RoboboroFlushResult`: how many events were `sent`, `dropped` (a 4xx refusal),
   and still `pending`, and the last `failure` (`http 502`, or the network
   error). A batch is on disk before its post, so a kill mid-send loses nothing.
 - Batches are at most 50 events, the server's limit.

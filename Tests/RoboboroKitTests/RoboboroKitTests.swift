@@ -438,7 +438,7 @@ final class RoboboroKitTests: XCTestCase {
     }
 
     func testBadRequestDropsChunk() async throws {
-        for status in [400, 413] {
+        for status in [400, 401, 403, 404, 409, 413, 422] {
             RoboboroTracker.shared.resetForTests()
             storage = RoboboroMemoryStorage()
             transport = FakeTransport()
@@ -453,6 +453,20 @@ final class RoboboroKitTests: XCTestCase {
             transport.status = 202
             await tracker?.flush()
             XCTAssertEqual(transport.calls.count, 1, "dropped chunk must not be resent")
+        }
+    }
+
+    func testTimeoutAndRateLimitRequeue() async throws {
+        for status in [408, 429] {
+            RoboboroTracker.shared.resetForTests()
+            storage = RoboboroMemoryStorage()
+            transport = FakeTransport()
+            let tracker = await startTracker()
+            tracker?.captureMessage("later")
+            transport.status = status
+            await tracker?.flush()
+            XCTAssertFalse((storage.get(RoboboroCore.pendingBufferKey) ?? "").isEmpty, "status \(status)")
+            XCTAssertNotNil(tracker?.backoffRemaining, "status \(status)")
         }
     }
 
@@ -494,8 +508,14 @@ final class RoboboroKitTests: XCTestCase {
     func testRetryClassification() {
         XCTAssertTrue(RoboboroRetry.isPermanent(RoboboroTransportError.http(400)))
         XCTAssertTrue(RoboboroRetry.isPermanent(RoboboroTransportError.http(413)))
+        for status in [401, 403, 404, 409, 422, 499] {
+            XCTAssertTrue(RoboboroRetry.isPermanent(RoboboroTransportError.http(status)), "\(status)")
+        }
+        XCTAssertFalse(RoboboroRetry.isPermanent(RoboboroTransportError.http(408)))
         XCTAssertFalse(RoboboroRetry.isPermanent(RoboboroTransportError.http(429)))
+        XCTAssertFalse(RoboboroRetry.isPermanent(RoboboroTransportError.http(500)))
         XCTAssertFalse(RoboboroRetry.isPermanent(RoboboroTransportError.http(502)))
+        XCTAssertFalse(RoboboroRetry.isPermanent(RoboboroTransportError.http(302)))
         XCTAssertFalse(RoboboroRetry.isPermanent(URLError(.notConnectedToInternet)))
     }
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.3
+
+- A batch the server refuses for good is dropped and the rest is sent. Only
+  400 and 413 counted as refusals; a 401, 403 or 409 was retried with backoff
+  for ever, and every event queued behind it waited. These answers do not
+  change on a resend: a 403 is a key that does not belong to the named
+  organisation, a 409 an event id that is another organisation's. Every 4xx
+  but 408 and 429 now drops its chunk and counts it in `totals.dropped`;
+  408, 429, 5xx and network errors are still retried with backoff.
+
 ## 0.3.2
 
 - A batch the server accepted is never sent twice. When `destroy()` ran while
